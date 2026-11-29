@@ -12,7 +12,7 @@ const capabilities = [
 export function HomePage() {
   return <Layout dark>
     <section className="hero">
-      <img className="hero-artwork" src="/wisdom-hero-architecture.png" alt="" aria-hidden="true" />
+      <img className="hero-artwork" src="/wisdom-hero-glass-panes.png" alt="" aria-hidden="true" />
       <div className="hero-copy">
         <p className="eyebrow">Credential intelligence platform</p>
         <h1>Verify, Understand<br />and <em>Enable.</em></h1>

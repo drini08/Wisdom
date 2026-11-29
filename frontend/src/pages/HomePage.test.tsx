@@ -10,9 +10,9 @@ vi.mock('../state/ProfileContext', () => ({
 }))
 
 describe('HomePage', () => {
-  it('renders the supplied architectural artwork inside the hero', () => {
+  it('renders the supplied glass-pane artwork inside the hero', () => {
     const { container } = render(<MemoryRouter><HomePage /></MemoryRouter>)
 
-    expect(container.querySelector('.hero > img.hero-artwork')?.getAttribute('src')).toBe('/wisdom-hero-architecture.png')
+    expect(container.querySelector('.hero > img.hero-artwork')?.getAttribute('src')).toBe('/wisdom-hero-glass-panes.png')
   })
 })
