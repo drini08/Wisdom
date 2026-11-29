@@ -1,5 +1,6 @@
-import { ArrowRight, BadgeCheck, BriefcaseBusiness, Building2, FileCheck2, Layers3, Network, ScanSearch, Sparkles, Target } from 'lucide-react'
+import { ArrowRight, BadgeCheck, FileCheck2, Layers3, Network, Sparkles, Target } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { DecisionUseCases } from '../components/DecisionUseCases'
 import { Footer, Layout } from '../components/Layout'
 
 const capabilities = [
@@ -11,7 +12,7 @@ const capabilities = [
 export function HomePage() {
   return <Layout dark>
     <section className="hero">
-      <div className="hero-glow" aria-hidden="true"><div className="arc arc-one" /><div className="arc arc-two" /><div className="arc-lines" /></div>
+      <img className="hero-artwork" src="/wisdom-hero-architecture.png" alt="" aria-hidden="true" />
       <div className="hero-copy">
         <p className="eyebrow">Credential intelligence platform</p>
         <h1>Verify, Understand<br />and <em>Enable.</em></h1>
@@ -36,14 +37,7 @@ export function HomePage() {
       </div>
     </section>
 
-    <section className="applications section-light">
-      <div className="section-heading"><h2>One trust layer.<br /><em>Many decisions.</em></h2><p>Wisdom connects credential evidence to the context in which qualifications matter.</p></div>
-      <div className="application-grid">
-        <article className="application-card dark-card"><Building2 /><span>01</span><h3>Education and academic recognition</h3><p>Make qualification structure and progression pathways easier to understand across institutions.</p></article>
-        <article className="application-card neutral-card"><ScanSearch /><span>02</span><h3>Professional licensing and compliance</h3><p>Separate verified credential evidence from accreditation, validity, and jurisdiction-specific requirements.</p></article>
-        <article className="application-card plum-card"><BriefcaseBusiness /><span>03</span><h3>Employment and career advancement</h3><p>Show what a person already satisfies and the precise qualification gap standing between them and an opportunity.</p></article>
-      </div>
-    </section>
+    <DecisionUseCases />
 
     <section className="final-cta"><p className="eyebrow">Credential intelligence</p><h2>Turn qualifications<br />into <em>opportunities.</em></h2><Link className="button button-light" to="/credentials">Explore Wisdom <ArrowRight size={16} /></Link></section>
     <Footer />
