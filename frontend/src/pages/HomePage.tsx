@@ -1,7 +1,6 @@
 import { ArrowRight, BadgeCheck, BriefcaseBusiness, Building2, FileCheck2, Layers3, Network, ScanSearch, Sparkles, Target } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Footer, Layout } from '../components/Layout'
-import { StakeholderStrip } from '../components/StakeholderStrip'
 
 const capabilities = [
   { number: '01', title: 'Credential Infrastructure', text: 'Issue and verify qualifications built on trust.', icon: BadgeCheck, to: '/credentials' },
@@ -37,10 +36,8 @@ export function HomePage() {
       </div>
     </section>
 
-    <StakeholderStrip />
-
     <section className="applications section-light">
-      <div className="section-heading"><div><p className="eyebrow dark">Real-world applications</p><h2>One trust layer.<br /><em>Many decisions.</em></h2></div><p>Wisdom connects credential evidence to the context in which qualifications matter.</p></div>
+      <div className="section-heading"><h2>One trust layer.<br /><em>Many decisions.</em></h2><p>Wisdom connects credential evidence to the context in which qualifications matter.</p></div>
       <div className="application-grid">
         <article className="application-card dark-card"><Building2 /><span>01</span><h3>Education and academic recognition</h3><p>Make qualification structure and progression pathways easier to understand across institutions.</p></article>
         <article className="application-card neutral-card"><ScanSearch /><span>02</span><h3>Professional licensing and compliance</h3><p>Separate verified credential evidence from accreditation, validity, and jurisdiction-specific requirements.</p></article>
