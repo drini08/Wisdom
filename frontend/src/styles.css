@@ -82,6 +82,24 @@ em { font-family: inherit; font-weight: inherit; font-style: italic; letter-spac
 .lifecycle-steps h3 { margin: 8px 0 12px; font-size: 18px; }
 .lifecycle-steps p { color: #6d636a; line-height: 1.6; font-size: 14px; }
 .applications { padding: 80px clamp(24px, 8vw, 145px) 140px; }
+.stakeholders { padding: 40px clamp(24px, 8vw, 145px) 90px; }
+.stakeholders > .eyebrow { margin-bottom: 14px; }
+.stakeholder-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.stakeholder-card { min-height: 120px; padding: 22px 28px; border-radius: 13px; position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 7px; isolation: isolate; border: 1px solid rgba(48,16,36,.08); transition: transform .25s ease, box-shadow .25s ease; }
+.stakeholder-card:hover { transform: translateY(-2px); box-shadow: 0 16px 35px rgba(48,16,36,.11); }
+.stakeholder-card > svg { position: relative; z-index: 2; }
+.stakeholder-card h3 { position: relative; z-index: 2; font-size: 17px; line-height: 1.1; margin: 1px 0 4px; font-weight: var(--weight-semibold); letter-spacing: -.025em; }
+.stakeholder-card p { position: relative; z-index: 2; margin: 0; font-size: 11px; line-height: 1.35; letter-spacing: -.01em; opacity: .76; }
+.stakeholder-institution { color: var(--white); background: linear-gradient(112deg, #351025 0%, #4c1734 55%, #260918 100%); }
+.stakeholder-individual { color: var(--white); background: linear-gradient(112deg, #746e6d 0%, #9c9691 58%, #c5bfba 100%); }
+.stakeholder-employer { color: var(--white); background: linear-gradient(112deg, #6f565f 0%, #876b74 55%, #3b1328 100%); }
+.stakeholder-architecture { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.stakeholder-architecture i { position: absolute; display: block; width: 78%; height: 165%; right: -28%; top: -58%; border-radius: 50%; border-left: 1px solid rgba(255,255,255,.2); transform: rotate(-18deg); }
+.stakeholder-architecture i:nth-child(1) { background: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.16) 39%, rgba(255,255,255,.03) 58%, transparent 59%); }
+.stakeholder-architecture i:nth-child(2) { right: -10%; top: -80%; transform: rotate(-26deg); background: linear-gradient(100deg, transparent 44%, rgba(255,255,255,.13) 45%, transparent 62%); }
+.stakeholder-architecture i:nth-child(3) { right: -50%; top: 15%; transform: rotate(12deg); background: linear-gradient(100deg, transparent 42%, rgba(255,255,255,.11) 43%, transparent 65%); }
+.stakeholder-individual .stakeholder-architecture i { right: -12%; background-color: rgba(245,242,235,.08); border-color: rgba(255,255,255,.3); }
+.stakeholder-employer .stakeholder-architecture i { right: -46%; width: 88%; background-color: rgba(132,21,75,.22); }
 .section-heading { display: grid; grid-template-columns: 1.5fr 1fr; align-items: end; gap: 80px; margin-bottom: 60px; }
 .section-heading > p { color: #6d636a; max-width: 420px; line-height: 1.7; }
 .application-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
@@ -326,6 +344,7 @@ dt { color: var(--muted); } dd { margin: 0; text-align: right; overflow-wrap: an
   .hero-glow { opacity: .65; transform: translate(260px, 200px); }
   .capability-rail { grid-template-columns: 1fr; bottom: 28px; }.capability { border-right: 0; border-bottom: 1px solid rgba(255,255,255,.12); min-height: 100px; }.capability:last-child { border-bottom: 0; }
   .lifecycle, .applications { padding-block: 80px; }.lifecycle-steps, .application-grid { grid-template-columns: 1fr; }.lifecycle-line { display: none; }.lifecycle-steps { gap: 35px; }
+  .stakeholders { padding-block: 30px 70px; }.stakeholder-grid { grid-template-columns: 1fr; }.stakeholder-card { min-height: 112px; }
   .section-heading { grid-template-columns: 1fr; gap: 10px; }.application-card { min-height: 250px; }
   .footer { grid-template-columns: 1fr; text-align: left; }.footer > p { text-align: left; }.footer-links { flex-wrap: wrap; }
   .page-container { padding-top: 50px; }.page-header, .detail-hero { align-items: flex-start; flex-direction: column; }.page-header h1 { font-size: 48px; }
