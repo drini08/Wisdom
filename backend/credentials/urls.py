@@ -10,6 +10,7 @@ urlpatterns = [
     path("credentials/<str:identifier>/revoke/", views.revoke_credential, name="credential-revoke"),
     path("credentials/<str:identifier>/certificate/", views.certificate_download, name="credential-certificate"),
     path("verify/<str:identifier>/", views.verify_credential, name="credential-verify"),
+    path("verify/<str:identifier>/history/", views.registry_history, name="registry-history"),
     path("profiles/", views.profiles, name="profile-list"),
     path("qualifications/", views.qualifications, name="qualification-list"),
     path("qualifications/graph/", views.qualification_graph, name="qualification-graph"),

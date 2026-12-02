@@ -13,6 +13,7 @@ from credentials.models import (
     RegistryRecord,
 )
 from credentials.services.registry import RegistryClient, RegistryRejected, RegistryUnavailable, canonical_checksum
+from credentials.services.issuer_proof import attach_demo_signature
 
 
 def _identifier(issue_date):
@@ -46,6 +47,8 @@ def issue_credential(values, registry_client=None):
         name=values["issuing_institution_name"],
         defaults={"country": values["country"], "trust_status": "self_asserted"},
     )
+    if institution.country != values["country"]:
+        raise RegistryRejected("The issuer country does not match its registered profile.")
     qualification, _ = Qualification.objects.get_or_create(
         title=values["qualification_title"],
         jurisdiction=values["country"],
@@ -65,6 +68,8 @@ def issue_credential(values, registry_client=None):
     template = CredentialTemplate.objects.filter(key=values.get("template_key", "editorial"), is_active=True).first()
     identifier = _identifier(values["issue_date"])
     payload = build_payload(identifier, values)
+    if registry_client.mode == "live":
+        payload = attach_demo_signature(payload, institution)
     checksum = canonical_checksum(payload)
 
     credential = Credential.objects.create(
@@ -87,16 +92,10 @@ def issue_credential(values, registry_client=None):
         checksum=checksum,
         registry_status="pending",
     )
-    try:
-        registry_data = registry_client.register(payload)
-        registry_status = "verified" if registry_data["confirmed"] else "demo"
-    except (RegistryUnavailable, RegistryRejected) as exc:
-        registry_data = {
-            "id": f"unavailable:{identifier}", "receipt": None, "checksum": checksum,
-            "version": 1, "data": payload, "mode": "demo", "confirmed": False,
-            "error": str(exc),
-        }
-        registry_status = "unavailable"
+    registry_data = registry_client.register(payload)
+    registry_status = "verified" if registry_data["confirmed"] else "demo"
+    if registry_status == "verified" and registry_data.get("checksum", "").casefold() != checksum.casefold():
+        raise RegistryRejected("Compellio Registry returned a different checksum.")
     credential.registry_status = registry_status
     credential.save(update_fields=["registry_status"])
     RegistryRecord.objects.create(

@@ -85,13 +85,36 @@ class RegistryClient:
             }
         try:
             with _registration_lock:
-                response = requests.post(self.endpoint, json=payload, timeout=self.timeout)
+                # DCAP.Web hashes the submitted JSON bytes; send the bytes Wisdom checks.
+                response = requests.post(
+                    self.endpoint,
+                    data=rfc8785.dumps(payload),
+                    headers={"Content-Type": "application/json"},
+                    timeout=self.timeout,
+                )
         except requests.RequestException as exc:
             raise RegistryUnavailable("Compellio Registry is currently unavailable.") from exc
         if response.status_code != 201:
             raise RegistryRejected(f"Compellio Registry rejected the record ({response.status_code}).")
         data = response.json()
         return {**data, "mode": "live", "confirmed": True}
+
+    def update(self, tar_id: str, payload: dict) -> dict:
+        if self.mode != "live":
+            raise RegistryUnavailable("Live Registry updates are not configured.")
+        try:
+            with _registration_lock:
+                response = requests.put(
+                    f"{self.endpoint}/{tar_id}",
+                    data=rfc8785.dumps(payload),
+                    headers={"Content-Type": "application/json"},
+                    timeout=self.timeout,
+                )
+        except requests.RequestException as exc:
+            raise RegistryUnavailable("Compellio Registry is currently unavailable.") from exc
+        if response.status_code not in (200, 201):
+            raise RegistryRejected(f"Compellio Registry rejected the update ({response.status_code}).")
+        return response.json()
 
     def retrieve(self, tar_id: str) -> dict:
         if self.mode != "live":
@@ -102,6 +125,17 @@ class RegistryClient:
             raise RegistryUnavailable("Compellio Registry is currently unavailable.") from exc
         if response.status_code == 404:
             return {}
+        if response.status_code != 200:
+            raise RegistryRejected(f"Compellio Registry returned {response.status_code}.")
+        return response.json()
+
+    def retrieve_version(self, tar_id: str, version: int) -> dict:
+        if self.mode != "live":
+            raise RegistryUnavailable("Live Registry retrieval is not configured.")
+        try:
+            response = requests.get(f"{self.endpoint}/version/{tar_id}:{version}", timeout=self.timeout)
+        except requests.RequestException as exc:
+            raise RegistryUnavailable("Compellio Registry is currently unavailable.") from exc
         if response.status_code != 200:
             raise RegistryRejected(f"Compellio Registry returned {response.status_code}.")
         return response.json()

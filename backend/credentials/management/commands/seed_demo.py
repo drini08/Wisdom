@@ -34,7 +34,7 @@ class Command(BaseCommand):
 
         kei, _ = Institution.objects.update_or_create(
             name="Kosovo Engineering Institute",
-            defaults={"country": "XK", "trust_status": "verified_institution", "website": "https://example.org/kei"},
+            defaults={"country": "XK", "trust_status": "self_asserted", "website": "https://example.org/kei"},
         )
         academy, _ = Institution.objects.update_or_create(
             name="European Technology Academy",

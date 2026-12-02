@@ -1,0 +1,30 @@
+name: wisdom-registry-local
+
+services:
+  ethereum:
+    image: ghcr.io/foundry-rs/foundry:stable
+    entrypoint: ["anvil"]
+    command: ["--host", "0.0.0.0", "--state", "/state/anvil.json", "--preserve-historical-states"]
+    stop_grace_period: 30s
+    volumes:
+      - anvil-state:/state
+
+  registry-api:
+    image: ghcr.io/compellio/dcap-web:latest
+    depends_on:
+      - ethereum
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      # Public Anvil development account. Never use this key on a live network.
+      DCAP__PrivateKey: 0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
+      DCAP__BlockchainUrl: http://ethereum:8545/
+      DCAP__BlockchainId: 31337
+      DCAP__UriPrefix: http://localhost:8080/
+      ASPNETCORE_ENVIRONMENT: Development
+    volumes:
+      - registry-data:/data
+
+volumes:
+  anvil-state:
+  registry-data:

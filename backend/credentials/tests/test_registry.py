@@ -1,4 +1,6 @@
-from credentials.services.registry import canonical_checksum, verification_result
+from unittest.mock import Mock, patch
+
+from credentials.services.registry import RegistryClient, canonical_checksum, verification_result
 
 
 def test_checksum_is_stable_across_json_key_order():
@@ -37,4 +39,13 @@ def test_unavailable_registry_never_reports_verified():
 
     assert result["registry_authenticity"]["status"] == "unavailable"
     assert result["document_integrity"]["status"] == "unable_to_determine"
+
+
+def test_registry_update_uses_versioned_tar_endpoint():
+    response = Mock(status_code=200)
+    response.json.return_value = {"id": "urn:tar:test", "version": 2, "checksum": "0x123", "data": {"status": "revoked"}}
+    with patch("credentials.services.registry.requests.put", return_value=response) as put:
+        updated = RegistryClient(base_url="http://registry:8080", mode="live").update("urn:tar:test", {"status": "revoked"})
+    put.assert_called_once_with("http://registry:8080/api/v1/TAR/urn:tar:test", data=b'{"status":"revoked"}', headers={"Content-Type": "application/json"}, timeout=12)
+    assert updated["version"] == 2
 

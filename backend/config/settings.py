@@ -53,9 +53,12 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "credentials.api.exception_handler",
 }
 
-REGISTRY_MODE = os.getenv("REGISTRY_MODE", "demo")
+REGISTRY_MODE = os.getenv("REGISTRY_MODE", "live")
+ISSUER_API_KEY = os.getenv("ISSUER_API_KEY", "")
 REGISTRY_BASE_URL = os.getenv("REGISTRY_BASE_URL", "http://localhost:8080").rstrip("/")
 REGISTRY_TIMEOUT_SECONDS = int(os.getenv("REGISTRY_TIMEOUT_SECONDS", "12"))
+DEMO_ISSUER_KEY_DIR = Path(os.getenv("DEMO_ISSUER_KEY_DIR", str(BASE_DIR / ".local")))
+NODE_BINARY = os.getenv("NODE_BINARY", "node")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 

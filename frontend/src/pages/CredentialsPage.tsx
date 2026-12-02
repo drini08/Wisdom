@@ -27,7 +27,7 @@ export function CredentialsPage() {
   }), [credentials, search, statusFilter])
 
   return <Layout><div className="page-container">
-    <PageHeader eyebrow="01 — Credential Infrastructure" title="Credentials" description="Issue, inspect and verify qualifications with explicit evidence provenance." action={<Link className="button" to="/credentials/new">Issue Credential</Link>} />
+    <PageHeader eyebrow="Institution issuance desk" title="Issued diplomas" description="Review issued records and their Compellio Registry references. Local demonstration records are labelled separately." action={<Link className="button" to="/credentials/new">Issue diploma</Link>} />
     {loading ? <Loading /> : error ? <ErrorState message={error} /> : <>
       <div className="metric-row">
         {[

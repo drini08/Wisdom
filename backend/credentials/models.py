@@ -20,6 +20,15 @@ class Institution(models.Model):
         return self.name
 
 
+class DemoIssuerKey(models.Model):
+    institution = models.OneToOneField(Institution, on_delete=models.PROTECT, related_name="demo_issuer_key")
+    public_key = models.CharField(max_length=100)
+    fingerprint = models.CharField(max_length=64)
+    tar_id = models.CharField(max_length=240, unique=True)
+    checksum = models.CharField(max_length=70)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
 class ProfessionalProfile(models.Model):
     profile_key = models.SlugField(unique=True)
     name = models.CharField(max_length=160)

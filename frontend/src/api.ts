@@ -7,14 +7,16 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const issuerKey = init?.method === 'POST' && (path === '/credentials/' || path.endsWith('/revoke/')) ? sessionStorage.getItem('wisdom-issuer-key') : null
   const response = await fetch(`${API_BASE}${path}`, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+    headers: { 'Content-Type': 'application/json', ...(issuerKey ? { 'X-Issuer-Key': issuerKey } : {}), ...(init?.headers ?? {}) },
   })
   if (!response.ok) {
     let details: unknown
     try { details = await response.json() } catch { details = null }
-    throw new ApiError('The request could not be completed.', response.status, details)
+    const message = (details && typeof details === 'object' && 'error' in details && details.error && typeof details.error === 'object' && 'message' in details.error && typeof details.error.message === 'string') ? details.error.message : 'The request could not be completed.'
+    throw new ApiError(message, response.status, details)
   }
   return response.json() as Promise<T>
 }

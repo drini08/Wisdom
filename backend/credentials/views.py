@@ -1,5 +1,7 @@
 from datetime import date
+import hmac
 
+from django.conf import settings
 from django.db.models import Count, Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
@@ -31,16 +33,31 @@ from .serializers import (
 from .services.documents import assessment_pdf, credential_pdf
 from .services.eligibility import evaluate_requirements
 from .services.issuance import issue_credential
+from .services.issuer_proof import verify_demo_signature
 from .services.intelligence import generate_qualification_intelligence
-from .services.registry import RegistryClient, RegistryUnavailable, verification_result
+from .services.registry import RegistryClient, RegistryRejected, RegistryUnavailable, canonical_checksum, verification_result
 
 
 class RegistryThrottle(AnonRateThrottle):
     scope = "registry"
 
 
+def issuer_access_error(request):
+    if settings.REGISTRY_MODE == "demo":
+        return None
+    if not settings.ISSUER_API_KEY:
+        return Response({"error": {"code": "issuer_not_configured", "message": "Issuer access is not configured."}}, status=503)
+    supplied = request.headers.get("X-Issuer-Key", "")
+    if not hmac.compare_digest(supplied, settings.ISSUER_API_KEY):
+        return Response({"error": {"code": "issuer_unauthorized", "message": "A valid issuer access key is required."}}, status=403)
+    return None
+
+
 class CredentialListView(APIView):
-    throttle_classes = [RegistryThrottle]
+    def get_throttles(self):
+        if self.request.method == "POST":
+            return [RegistryThrottle()]
+        return super().get_throttles()
 
     def get(self, request):
         queryset = Credential.objects.select_related("institution", "qualification", "registry_record")
@@ -61,9 +78,15 @@ class CredentialListView(APIView):
         return Response(CredentialSerializer(queryset, many=True).data)
 
     def post(self, request):
+        access_error = issuer_access_error(request)
+        if access_error is not None:
+            return access_error
         serializer = CredentialIssueSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        credential = issue_credential(serializer.validated_data)
+        try:
+            credential = issue_credential(serializer.validated_data)
+        except (RegistryUnavailable, RegistryRejected) as exc:
+            return Response({"error": {"code": "registry_unavailable", "message": str(exc)}}, status=503)
         return Response(CredentialSerializer(credential).data, status=status.HTTP_201_CREATED)
 
 
@@ -99,16 +122,34 @@ def credential_detail(request, identifier):
 
 @api_view(["POST"])
 def revoke_credential(request, identifier):
-    credential = get_object_or_404(Credential, identifier=identifier)
+    access_error = issuer_access_error(request)
+    if access_error is not None:
+        return access_error
+    credential = get_object_or_404(Credential.objects.select_related("registry_record"), identifier=identifier)
     if credential.lifecycle_status != "active":
         return Response({"error": {"message": "Only active credentials can be revoked."}}, status=409)
+    if credential.registry_record.mode != "live":
+        return Response({"error": {"message": "Only live Registry credentials can be revoked."}}, status=409)
+    payload = {**credential.canonical_payload, "status": "revoked"}
+    try:
+        remote = RegistryClient(mode="live").update(credential.registry_record.tar_id, payload)
+    except (RegistryUnavailable, RegistryRejected) as exc:
+        return Response({"error": {"code": "registry_unavailable", "message": str(exc)}}, status=503)
+    if remote.get("checksum", "").casefold() != canonical_checksum(payload).casefold():
+        return Response({"error": {"code": "registry_mismatch", "message": "Registry update checksum did not match."}}, status=502)
     credential.lifecycle_status = "revoked"
     credential.save(update_fields=["lifecycle_status"])
+    record = credential.registry_record
+    record.version = remote["version"]
+    record.checksum = remote["checksum"]
+    record.payload = remote["data"]
+    record.receipt = remote.get("receipt")
+    record.save(update_fields=["version", "checksum", "payload", "receipt"])
     CredentialLifecycleEvent.objects.create(
         credential=credential,
         event_type="revoked",
         description=request.data.get("reason", "Credential revoked in Wisdom."),
-        source="Wisdom application database",
+        source="Compellio Registry",
     )
     return Response(CredentialSerializer(credential).data)
 
@@ -127,17 +168,37 @@ def verify_credential(request, identifier):
         )
         result["registry_authenticity"] = {"status": "demo_evidence", "source": "Wisdom demonstration mode"}
         result["document_integrity"] = {"status": "verified", "source": "Wisdom local cryptographic evidence"}
+        registry_evidence = None
+        issuer_key_proof = {"status": "not_provided", "source": "No live issuer signature"}
     else:
         try:
             remote = RegistryClient(mode="live").retrieve(record.tar_id)
+            latest_payload = remote.get("data") or {}
+            original_fields_match = all(latest_payload.get(key) == value for key, value in credential.canonical_payload.items())
+            checksum_matches = bool(remote.get("checksum")) and canonical_checksum(latest_payload).casefold() == remote["checksum"].casefold()
+            remote_status = latest_payload.get("status", "active")
             result = verification_result(
                 expected_checksum=credential.checksum,
-                registry_checksum=remote.get("checksum"),
+                registry_checksum=credential.checksum if checksum_matches and original_fields_match else "mismatch",
                 registry_available=True,
-                lifecycle_status=credential.lifecycle_status,
+                lifecycle_status=remote_status if remote_status in ("active", "revoked", "replaced") else "unknown",
                 issuer_trust=credential.institution.trust_status,
             )
-        except RegistryUnavailable:
+            if not remote:
+                result["registry_authenticity"]["status"] = "not_found"
+                result["document_integrity"]["status"] = "unable_to_determine"
+                result["credential_validity"]["status"] = "unable_to_determine"
+            elif not checksum_matches or not original_fields_match:
+                result["registry_authenticity"]["status"] = "mismatch"
+                result["document_integrity"]["status"] = "mismatch"
+                result["credential_validity"]["status"] = "unable_to_determine"
+            issuer_key_proof = (
+                verify_demo_signature(latest_payload, credential.institution)
+                if remote and checksum_matches and original_fields_match
+                else {"status": "unable_to_determine", "source": "Credential Registry record did not match"}
+            )
+            registry_evidence = {"tar_id": record.tar_id, "version": remote.get("version"), "checksum": remote.get("checksum"), "checked_at": timezone.now().isoformat()} if remote else None
+        except (RegistryUnavailable, RegistryRejected):
             result = verification_result(
                 expected_checksum=credential.checksum,
                 registry_checksum=None,
@@ -145,9 +206,32 @@ def verify_credential(request, identifier):
                 lifecycle_status=credential.lifecycle_status,
                 issuer_trust=credential.institution.trust_status,
             )
-    if credential.expiration_date and credential.expiration_date < date.today():
+            result["credential_validity"]["status"] = "unable_to_determine"
+            registry_evidence = None
+            issuer_key_proof = {"status": "unavailable", "source": "Compellio Registry + Ed25519"}
+    if credential.expiration_date and credential.expiration_date < date.today() and result["credential_validity"]["status"] == "active":
         result["credential_validity"] = {"status": "expired", "source": "Wisdom application database"}
-    return Response({"credential": CredentialSerializer(credential).data, **result})
+    return Response({"credential": CredentialSerializer(credential).data, "registry_evidence": registry_evidence, "issuer_key_proof": issuer_key_proof, **result})
+
+
+@api_view(["GET"])
+def registry_history(request, identifier):
+    credential = get_object_or_404(Credential.objects.select_related("registry_record"), identifier=identifier)
+    record = credential.registry_record
+    if record.mode != "live":
+        return Response({"versions": [], "message": "Demonstration records have no Compellio version history."})
+    registry = RegistryClient(mode="live")
+    try:
+        latest = registry.retrieve(record.tar_id)
+        latest_version = int(latest.get("version", 0))
+        versions = []
+        for version in range(max(1, latest_version - 29), latest_version + 1):
+            item = latest if version == latest_version else registry.retrieve_version(record.tar_id, version)
+            data = item.get("data", {})
+            versions.append({"version": version, "status": data.get("status", "active"), "checksum": item.get("checksum"), "integrity": bool(item.get("checksum")) and canonical_checksum(data).casefold() == item["checksum"].casefold()})
+        return Response({"tar_id": record.tar_id, "versions": versions})
+    except (RegistryUnavailable, RegistryRejected, ValueError) as exc:
+        return Response({"error": {"code": "registry_unavailable", "message": str(exc)}}, status=503)
 
 
 @api_view(["GET"])
