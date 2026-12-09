@@ -1,11 +1,12 @@
 import { Check, LoaderCircle } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { Layout } from '../components/Layout'
 import { PageHeader } from '../components/Ui'
 import { useProfile } from '../state/ProfileContext'
 import type { Credential } from '../types'
+import { BrandLogo, BrandMark } from '../components/BrandLogo'
 
 const initial = {
   recipient_name: 'Arben Dervishi', issuing_institution_name: 'Kosovo Engineering Institute',
@@ -17,13 +18,17 @@ const initial = {
 
 export function IssueCredentialPage() {
   const navigate = useNavigate()
-  const { selectedProfile } = useProfile()
-  const [form, setForm] = useState(initial)
+  const { profiles, selectedProfile, selectProfile, loading: profilesLoading } = useProfile()
+  const [form, setForm] = useState({ ...initial, recipient_name: selectedProfile?.name ?? '' })
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [issuerKey, setIssuerKey] = useState(() => sessionStorage.getItem('wisdom-issuer-key') ?? '')
   const [batchNames, setBatchNames] = useState('')
   const [batchResult, setBatchResult] = useState('')
+  useEffect(() => {
+    if (selectedProfile) setForm((current) => ({ ...current, recipient_name: selectedProfile.name }))
+  }, [selectedProfile?.id, selectedProfile?.name])
+  const profileFor = (name: string) => profiles.find((profile) => profile.name.trim().toLocaleLowerCase() === name.trim().toLocaleLowerCase())
   const update = (key: keyof typeof form, value: string) => setForm((current) => ({ ...current, [key]: value }))
   const payloadFor = (name: string, profile: number | null) => ({
     ...form, recipient_name: name, recipient_profile: profile,
@@ -31,12 +36,16 @@ export function IssueCredentialPage() {
     competencies: form.competencies.split(',').map((item) => item.trim()).filter(Boolean),
   })
   async function submit(event: FormEvent) {
-    event.preventDefault(); setSubmitting(true); setError('')
+    event.preventDefault()
+    const recipientProfile = profileFor(form.recipient_name)
+    if (!recipientProfile) { setError('Choose a demonstration graduate so this diploma can appear in their passport.'); return }
+    setSubmitting(true); setError('')
     sessionStorage.setItem('wisdom-issuer-key', issuerKey)
     try {
       const credential = await api<Credential>('/credentials/', {
-        method: 'POST', body: JSON.stringify(payloadFor(form.recipient_name, selectedProfile?.name.trim().toLocaleLowerCase() === form.recipient_name.trim().toLocaleLowerCase() ? selectedProfile.id : null)),
+        method: 'POST', body: JSON.stringify(payloadFor(recipientProfile.name, recipientProfile.id)),
       })
+      selectProfile(recipientProfile)
       navigate(`/credentials/${credential.identifier}`)
     } catch (err) { setError(err instanceof Error ? err.message : 'Issuance failed.') }
     finally { setSubmitting(false) }
@@ -50,7 +59,7 @@ export function IssueCredentialPage() {
     let issued = 0
     for (const name of names) {
       try {
-        await api<Credential>('/credentials/', { method: 'POST', body: JSON.stringify(payloadFor(name, null)) })
+        await api<Credential>('/credentials/', { method: 'POST', body: JSON.stringify(payloadFor(name, profileFor(name)?.id ?? null)) })
         issued++
       } catch (err) {
         setError(`Stopped at ${name}: ${err instanceof Error ? err.message : 'Registry registration failed.'}`)
@@ -66,8 +75,8 @@ export function IssueCredentialPage() {
       <form className="issue-form" onSubmit={submit}>
         {error && <div className="inline-error">{error}</div>}
         <div className="form-section"><h2>Issuer access</h2><label>Issuer access key<input type="password" autoComplete="off" value={issuerKey} onChange={(e) => setIssuerKey(e.target.value)} /><small>Required for live Registry issuance. Stored only for this browser session.</small></label></div>
-        <div className="form-section"><h2>Recipient and issuer</h2><div className="form-grid">
-          <label>Recipient name<input required value={form.recipient_name} onChange={(e) => update('recipient_name', e.target.value)} /></label>
+        <div className="form-section"><h2>Recipient and issuer</h2><div className="demo-trust-notice"><strong>Fictional demonstration issuer</strong><span>The institution and signatory below are synthetic challenge data. Registration proves the record, not real-world university authority.</span></div><div className="form-grid">
+          <label>Demonstration graduate<select required disabled={profilesLoading || submitting} value={form.recipient_name} onChange={(e) => { update('recipient_name', e.target.value); const profile = profileFor(e.target.value); if (profile) selectProfile(profile) }}><option value="">{profilesLoading ? 'Loading graduates…' : 'Choose a graduate'}</option>{profiles.map((profile) => <option key={profile.id} value={profile.name}>{profile.name}</option>)}</select><small>The issued diploma will appear in this graduate's passport.</small></label>
           <label>Issuing institution<input required value={form.issuing_institution_name} onChange={(e) => update('issuing_institution_name', e.target.value)} /></label>
           <label>Country<input required maxLength={2} value={form.country} onChange={(e) => update('country', e.target.value.toUpperCase())} /></label>
           <label>Authorized signatory<input required value={form.authorized_signatory} onChange={(e) => update('authorized_signatory', e.target.value)} /></label>
@@ -81,12 +90,12 @@ export function IssueCredentialPage() {
           <label className="wide">Associated competencies<input required value={form.competencies} onChange={(e) => update('competencies', e.target.value)} /><small>Separate competencies with commas.</small></label>
           <label className="wide">Description<textarea required rows={4} value={form.description} onChange={(e) => update('description', e.target.value)} /></label>
         </div></div>
-        <div className="template-options"><h2>Certificate template</h2>{['editorial', 'architectural', 'classic'].map((key) => <label className={form.template_key === key ? 'template-option active' : 'template-option'} key={key}><input type="radio" name="template" value={key} checked={form.template_key === key} onChange={() => update('template_key', key)} /><span>{key}</span>{form.template_key === key && <Check size={16} />}</label>)}</div>
-        <button className="button" disabled={submitting}>{submitting ? <><LoaderCircle className="spin" size={17} /> Registering diploma</> : 'Register and issue diploma'}</button>
-        <div className="form-section"><h2>Issue to several graduates</h2><p>Use the same diploma details above. Enter one recipient name per line; Registry registrations run one at a time.</p><textarea rows={5} value={batchNames} onChange={(e) => setBatchNames(e.target.value)} placeholder={'Elira Kelmendi\nArben Dervishi'} /><button className="button button-outline" type="button" onClick={issueBatch} disabled={submitting}>Issue batch</button>{batchResult && <p>{batchResult}</p>}</div>
+        <div className="template-options"><h2>Certificate template</h2>{['editorial', 'architectural', 'folio', 'nocturne'].map((key) => <label className={form.template_key === key ? 'template-option active' : 'template-option'} key={key}><input type="radio" name="template" value={key} checked={form.template_key === key} onChange={() => update('template_key', key)} /><span>{key}</span>{form.template_key === key && <Check size={16} />}</label>)}</div>
+        <button className="button issue-submit" disabled={submitting}>{submitting ? <><LoaderCircle className="spin" size={17} /> Registering diploma</> : 'Register and issue diploma'}</button>
+        <div className="form-section"><h2>Issue to several graduates</h2><p>Use the same diploma details above. Enter one fictional recipient name per line. Names matching an existing demonstration graduate also appear in their passport; other names remain in the issued records list.</p><textarea rows={5} value={batchNames} onChange={(e) => setBatchNames(e.target.value)} placeholder={'Elira Kelmendi\nArben Dervishi'} /><button className="button button-outline" type="button" onClick={issueBatch} disabled={submitting}>Issue batch</button>{batchResult && <p>{batchResult}</p>}</div>
       </form>
       <aside className="certificate-preview">
-        <div className={`certificate certificate-${form.template_key}`}><div className="certificate-top"><span>WISDOM</span><small>VERIFIABLE QUALIFICATION</small></div><div className="certificate-body"><small>This credential certifies that</small><h3>{form.recipient_name || 'Recipient name'}</h3><p>has earned the qualification</p><h2>{form.qualification_title || 'Qualification title'}</h2><p>Issued by {form.issuing_institution_name || 'Institution'}</p></div><div className="certificate-bottom"><div><strong>{form.authorized_signatory}</strong><small>Authorized signatory</small></div><div className="preview-qr">W</div></div></div>
+        <div className={`certificate certificate-${form.template_key}`}><div className="certificate-demo-label">FICTIONAL DEMONSTRATION</div><div className="certificate-top"><BrandLogo className="certificate-brand" /><small>VERIFIABLE QUALIFICATION</small></div><div className="certificate-body"><small>This credential certifies that</small><h3>{form.recipient_name || 'Recipient name'}</h3><p>has earned the qualification</p><h2>{form.qualification_title || 'Qualification title'}</h2><p>Issued by {form.issuing_institution_name || 'Institution'}</p></div><div className="certificate-bottom"><div><strong>{form.authorized_signatory}</strong><small>Demonstration signatory</small></div><div className="preview-qr"><BrandMark /></div></div></div>
         <p>Live preview · PDF and QR generated after issuance</p>
       </aside>
     </div>

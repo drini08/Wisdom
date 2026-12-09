@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import views, portable_views
 
 urlpatterns = [
     path("health/", views.health, name="health"),
@@ -11,6 +11,10 @@ urlpatterns = [
     path("credentials/<str:identifier>/certificate/", views.certificate_download, name="credential-certificate"),
     path("verify/<str:identifier>/", views.verify_credential, name="credential-verify"),
     path("verify/<str:identifier>/history/", views.registry_history, name="registry-history"),
+    path("verify/compare/upload/", portable_views.compare_upload, name="verify-upload"),
+    path("shares/", portable_views.create_share, name="share-create"),
+    path("shares/<str:token>/", portable_views.read_share, name="share-read"),
+    path("shares/<str:token>/revoke/", portable_views.revoke_share, name="share-revoke"),
     path("profiles/", views.profiles, name="profile-list"),
     path("qualifications/", views.qualifications, name="qualification-list"),
     path("qualifications/graph/", views.qualification_graph, name="qualification-graph"),

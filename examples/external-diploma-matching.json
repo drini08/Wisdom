@@ -1,0 +1,12 @@
+{
+  "compellioTar": "urn:tar:eip155.31337:0xdc64a140aa3e981100a9beca4e685f962f0cf6c9",
+  "registry_payload": {
+    "credentialId": "EXTERNAL-201442DB9D",
+    "demonstration": true,
+    "issuer": { "name": "Fictional External Institute" },
+    "qualification": { "title": "External Registry Diploma" },
+    "recipient": { "name": "Demo Graduate" },
+    "status": "active",
+    "type": "ExternalDemoDiploma"
+  }
+}

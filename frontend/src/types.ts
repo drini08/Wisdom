@@ -1,4 +1,4 @@
-export type Institution = { id: number; name: string; country: string; website: string; trust_status: string }
+export type Institution = { id: number; name: string; country: string; website: string; trust_status: string; is_demo: boolean }
 export type Competency = { id: number; name: string; category: string; description: string }
 export type Qualification = {
   id: number; title: string; institution: Institution | null; category: string; level: number;

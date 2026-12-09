@@ -41,6 +41,8 @@ def _node_crypto(action, **values):
 
 def bootstrap_demo_key(institution, registry_client=None):
     """Create one local key and anchor its public half in a live Registry TAR."""
+    if not institution.is_demo:
+        raise RegistryRejected("Demo issuer keys require a fictional demonstration institution.")
     registry_client = registry_client or RegistryClient(mode="live")
     if registry_client.mode != "live":
         raise RegistryRejected("Demo issuer keys require the live Compellio Registry.")
@@ -76,7 +78,12 @@ def bootstrap_demo_key(institution, registry_client=None):
     }
     remote = registry_client.register(profile)
     checksum = canonical_checksum(profile)
-    if not remote.get("confirmed") or remote.get("checksum", "").casefold() != checksum.casefold():
+    if not isinstance(remote, dict):
+        raise RegistryRejected("The issuer key Registry response was invalid.")
+    if (remote.get("confirmed") is not True or not isinstance(remote.get("checksum"), str)
+            or remote["checksum"].casefold() != checksum.casefold()
+            or not isinstance(remote.get("id"), str) or not remote["id"].strip()
+            or remote.get("data") != profile):
         raise RegistryRejected("The issuer key Registry checksum did not match.")
     return DemoIssuerKey.objects.create(
         institution=institution, public_key=profile["publicKey"], fingerprint=fingerprint,
@@ -85,6 +92,8 @@ def bootstrap_demo_key(institution, registry_client=None):
 
 
 def attach_demo_signature(payload, institution):
+    if not institution.is_demo:
+        return payload
     key = DemoIssuerKey.objects.filter(institution=institution).first()
     if not key:
         return payload
@@ -117,8 +126,16 @@ def verify_demo_signature(payload, institution, registry_client=None):
         remote = (registry_client or RegistryClient(mode="live")).retrieve(key.tar_id)
     except (RegistryUnavailable, RegistryRejected):
         return {"status": "unavailable", "source": "Compellio Registry + Ed25519"}
-    profile = remote.get("data") or {}
-    if (not profile or remote.get("checksum", "").casefold() != canonical_checksum(profile).casefold()
+    if not isinstance(remote, dict) or remote.get("id") != key.tar_id:
+        return result
+    profile = remote.get("data")
+    if not isinstance(profile, dict) or not isinstance(remote.get("checksum"), str):
+        return result
+    try:
+        profile_checksum = canonical_checksum(profile)
+    except (TypeError, ValueError, OverflowError):
+        return result
+    if (not profile or remote["checksum"].casefold() != profile_checksum.casefold()
             or remote.get("checksum", "").casefold() != key.checksum.casefold()
             or profile.get("publicKey") != key.public_key
             or profile.get("fingerprint") != key.fingerprint

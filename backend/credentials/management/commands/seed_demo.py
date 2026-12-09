@@ -28,21 +28,23 @@ class Command(BaseCommand):
             ("editorial", "Editorial", "A restrained typographic certificate."),
             ("architectural", "Architectural", "A geometric certificate inspired by the Wisdom arc."),
             ("classic", "Classic", "A minimal institutional certificate."),
+            ("folio", "Folio", "A warm paper certificate with an editorial spine."),
+            ("nocturne", "Nocturne", "A dark framed certificate with rose accents."),
         ]
         for key, name, description in templates:
             CredentialTemplate.objects.update_or_create(key=key, defaults={"name": name, "description": description})
 
         kei, _ = Institution.objects.update_or_create(
             name="Kosovo Engineering Institute",
-            defaults={"country": "XK", "trust_status": "self_asserted", "website": "https://example.org/kei"},
+            defaults={"country": "XK", "trust_status": "self_asserted", "is_demo": True, "website": "https://example.org/kei"},
         )
         academy, _ = Institution.objects.update_or_create(
             name="European Technology Academy",
-            defaults={"country": "DE", "trust_status": "self_asserted", "website": "https://example.org/eta"},
+            defaults={"country": "DE", "trust_status": "self_asserted", "is_demo": True, "website": "https://example.org/eta"},
         )
         project_org, _ = Institution.objects.update_or_create(
             name="Project Practice Institute",
-            defaults={"country": "GB", "trust_status": "self_asserted"},
+            defaults={"country": "GB", "trust_status": "self_asserted", "is_demo": True},
         )
 
         competency_names = {

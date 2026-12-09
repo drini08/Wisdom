@@ -17,8 +17,8 @@ export function ErrorState({ message }: { message: string }) {
   return <div className="state-panel error"><AlertCircle /><h3>Something went wrong</h3><p>{message}</p></div>
 }
 
-export function Status({ value }: { value: string }) {
+export function Status({ value, label }: { value: string; label?: string }) {
   const positive = ['verified', 'active', 'met'].includes(value)
-  return <span className={`status status-${value}`}>{positive && <CheckCircle2 size={13} />}{value.replaceAll('_', ' ')}</span>
+  return <span className={`status status-${value}`}>{positive && <CheckCircle2 size={13} />}{label ?? value.replaceAll('_', ' ')}</span>
 }
 

@@ -108,6 +108,23 @@ def test_seeded_fictional_issuer_does_not_claim_independent_authority():
 
 
 @pytest.mark.django_db
+def test_certificate_opens_inline_and_can_be_downloaded(credential_factory):
+    credential = credential_factory(registry_status="demo")
+    client = APIClient()
+    url = reverse("credential-certificate", args=[credential.identifier])
+
+    opened = client.get(url)
+    assert opened.status_code == 200
+    assert opened["Content-Type"] == "application/pdf"
+    assert opened["Content-Disposition"].startswith("inline;")
+    assert b"".join(opened.streaming_content).startswith(b"%PDF-")
+
+    downloaded = client.get(f"{url}?download=1")
+    assert downloaded.status_code == 200
+    assert downloaded["Content-Disposition"].startswith("attachment;")
+
+
+@pytest.mark.django_db
 @override_settings(REGISTRY_MODE="live", ISSUER_API_KEY="test-issuer-key")
 def test_live_revoke_updates_registry_and_verification_reads_latest(credential_factory):
     credential = credential_factory()
@@ -137,6 +154,10 @@ def test_live_revoke_updates_registry_and_verification_reads_latest(credential_f
     assert checked.data["document_integrity"]["status"] == "verified"
     assert checked.data["credential_validity"]["status"] == "revoked"
     assert checked.data["registry_evidence"]["version"] == 2
+    assert checked.data["registry_evidence"]["tar_id"] == credential.registry_record.tar_id
+    assert checked.data["registry_evidence"]["credential_tar_id"] == credential.registry_record.tar_id
+    assert checked.data["registry_evidence"]["reference_match"] is True
+    assert checked.data["registry_evidence"]["current_status"] == "revoked"
 
 
 @pytest.mark.django_db

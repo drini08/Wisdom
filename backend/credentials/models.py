@@ -14,6 +14,7 @@ class Institution(models.Model):
     country = models.CharField(max_length=2)
     website = models.URLField(blank=True)
     trust_status = models.CharField(max_length=32, choices=TRUST_CHOICES, default="self_asserted", db_index=True)
+    is_demo = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -158,6 +159,15 @@ class RegistryRecord(models.Model):
     confirmed = models.BooleanField(default=False)
     last_verified_at = models.DateTimeField(null=True, blank=True)
     error_message = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class VerificationShare(models.Model):
+    token = models.CharField(max_length=64, unique=True)
+    revoke_hash = models.CharField(max_length=64)
+    tar_id = models.CharField(max_length=240)
+    expires_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
 

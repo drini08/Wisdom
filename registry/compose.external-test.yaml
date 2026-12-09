@@ -1,0 +1,8 @@
+# Use with `docker compose -p wisdom-external-test -f registry/compose.yaml
+# -f registry/compose.external-test.yaml up -d` for isolated test volumes.
+services:
+  registry-api:
+    ports: !override
+      - "127.0.0.1:8081:8080"
+    environment:
+      DCAP__UriPrefix: http://localhost:8081/

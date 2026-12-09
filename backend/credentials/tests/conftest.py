@@ -13,6 +13,8 @@ from credentials.models import (
     Requirement,
     RequirementGroup,
 )
+from credentials.services.issuance import build_payload
+from credentials.services.registry import canonical_checksum
 
 
 @pytest.fixture
@@ -58,6 +60,19 @@ def credential_factory():
         for title in competencies or []:
             competency, _ = Competency.objects.get_or_create(name=title)
             qualification.competencies.add(competency)
+        payload = build_payload(f"WIS-TEST-{sequence['value']:03d}", {
+            "recipient_name": profile.name if profile else "Arben Dervishi",
+            "issuing_institution_name": institution.name,
+            "country": institution.country,
+            "qualification_title": qualification_title,
+            "qualification_category": "Professional",
+            "qualification_level": qualification.level,
+            "description": qualification.description,
+            "competencies": competencies or [],
+            "issue_date": date(2026, 1, 1),
+            "authorized_signatory": "Dr. Mira Gashi",
+        })
+        checksum = canonical_checksum(payload)
         credential = Credential.objects.create(
             identifier=f"WIS-TEST-{sequence['value']:03d}",
             recipient_name=profile.name if profile else "Arben Dervishi",
@@ -72,16 +87,17 @@ def credential_factory():
             description=qualification.description,
             authorized_signatory="Dr. Mira Gashi",
             registry_status=registry_status,
-            checksum="0x1234",
+            canonical_payload=payload,
+            checksum=checksum,
         )
         RegistryRecord.objects.create(
             credential=credential,
             tar_id=f"demo:tar:{sequence['value']}",
-            checksum="0x1234",
+            checksum=checksum,
             version=1,
             mode="live" if registry_status == "verified" else "demo",
             confirmed=registry_status == "verified",
-            payload={},
+            payload=payload,
         )
         return credential
     return create

@@ -14,9 +14,14 @@ from .models import (
 
 
 class InstitutionSerializer(serializers.ModelSerializer):
+    trust_status = serializers.SerializerMethodField()
+
+    def get_trust_status(self, institution):
+        return "self_asserted" if institution.is_demo else institution.trust_status
+
     class Meta:
         model = Institution
-        fields = ["id", "name", "country", "website", "trust_status"]
+        fields = ["id", "name", "country", "website", "trust_status", "is_demo"]
 
 
 class CompetencySerializer(serializers.ModelSerializer):

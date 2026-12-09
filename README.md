@@ -19,6 +19,38 @@ This is a prototype: the shared issuer key is not institution identity, and the 
 
 The [trust model](docs/TRUST_MODEL.md) separates Registry integrity, demo issuer signature, issuer authority, accreditation and holder identity. A fictional issuer can demonstrate the first two without a real institution participating.
 
+### Portable verification and sharing
+
+On the verification screen, upload a JSON credential or text-based PDF against its Compellio TAR. JSON is compared as a full Registry payload; Open Badges or VC JSON can include `compellioTar` and `registry_payload` to import an independently issued record. The badge signature format itself is not yet verified. PDFs compare visible recipient, issuer and qualification text only; a matching PDF text result does not prove the PDF bytes, signature, or issuer identity. Scanned PDFs require OCR and are rejected. Files are limited to 2 MB and are processed in memory without storage.
+
+The same screen can create a 1, 7, or 30 day share link. Each visit fetches fresh Compellio evidence. The browser keeps a separate revocation token until the page is closed; save it if you need to revoke the link later. This is a fictional demo flow without holder authentication, so it must not be used to share private real credentials.
+
+### Test a diploma from outside Wisdom
+
+Use a separate local Registry stack so its test records do not mix with the main demo:
+
+```powershell
+docker compose -p wisdom-external-test -f registry/compose.yaml -f registry/compose.external-test.yaml up -d
+$env:REGISTRY_BASE_URL = 'http://127.0.0.1:8081'
+.venv\Scripts\python.exe backend\manage.py runserver 127.0.0.1:8001
+```
+
+In a second PowerShell window, start a frontend pointed at that backend:
+
+```powershell
+cd frontend
+$env:WISDOM_API_PROXY = 'http://127.0.0.1:8001'
+npm run dev -- --host 127.0.0.1 --port 5174
+```
+
+In a third PowerShell window, run from the repository root:
+
+```powershell
+.venv\Scripts\python.exe examples\try-external-registry.py --registry http://127.0.0.1:8081 --wisdom http://127.0.0.1:8001 --frontend http://127.0.0.1:5174
+```
+
+The script registers a unique, fictional diploma directly with Compellio, never through Wisdom issuance. It checks that Compellio's GET returns the same record, then confirms Wisdom sees the exact TAR and Registry checksum while leaving issuer identity and diploma validity unconfirmed. Open the printed verification link. The isolated stack can be stopped with `docker compose -p wisdom-external-test -f registry/compose.yaml -f registry/compose.external-test.yaml down` (without `-v`, so its test data remains available).
+
 ## Local development
 
 ### Backend

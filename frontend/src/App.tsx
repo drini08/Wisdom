@@ -5,6 +5,7 @@ import { HomePage } from './pages/HomePage'
 import { IssueCredentialPage } from './pages/IssueCredentialPage'
 import { PassportPage } from './pages/PassportPage'
 import { VerifyPage } from './pages/VerifyPage'
+import { SharedVerificationPage } from './pages/SharedVerificationPage'
 
 export default function App() {
   return <Routes>
@@ -17,6 +18,7 @@ export default function App() {
     <Route path="/opportunities" element={<Navigate to="/verify" replace />} />
     <Route path="/verify" element={<VerifyPage />} />
     <Route path="/verify/:identifier" element={<VerifyPage />} />
+    <Route path="/share/:token" element={<SharedVerificationPage />} />
   </Routes>
 }
 

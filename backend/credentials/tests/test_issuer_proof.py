@@ -42,6 +42,7 @@ def test_demo_signature_checks_both_registry_key_and_signed_fields():
             "authorized_signatory": "Demo Operator",
         }
         signed = attach_demo_signature(build_payload("WIS-TEST-SIGNED", values), institution)
+        assert signed["demonstration"] is True
         result = verify_demo_signature(signed, institution, registry)
         assert result["status"] == "verified"
         assert result["tar_id"] == key.tar_id
@@ -51,6 +52,12 @@ def test_demo_signature_checks_both_registry_key_and_signed_fields():
 
         revoked = {**signed, "status": "revoked"}
         assert verify_demo_signature(revoked, institution, registry)["status"] == "verified"
+
+        registry.records[key.tar_id]["id"] = "urn:tar:different-key"
+        assert verify_demo_signature(signed, institution, registry)["status"] == "mismatch"
+        del registry.records[key.tar_id]["id"]
+        assert verify_demo_signature(signed, institution, registry)["status"] == "mismatch"
+        registry.records[key.tar_id]["id"] = key.tar_id
 
         registry.records[key.tar_id]["data"] = {**registry.records[key.tar_id]["data"], "publicKey": "tampered"}
         assert verify_demo_signature(signed, institution, registry)["status"] == "mismatch"

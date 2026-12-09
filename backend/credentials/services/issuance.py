@@ -20,10 +20,11 @@ def _identifier(issue_date):
     return f"WIS-{issue_date.year}-{secrets.token_hex(4).upper()}"
 
 
-def build_payload(identifier, values):
+def build_payload(identifier, values, *, demonstration=True):
     return {
         "@context": "https://wisdom.credentials.example/context/v1",
         "type": "WisdomCredential",
+        "demonstration": demonstration,
         "credentialId": identifier,
         "recipient": {"name": values["recipient_name"]},
         "issuer": {"name": values["issuing_institution_name"], "country": values["country"]},
@@ -45,7 +46,7 @@ def issue_credential(values, registry_client=None):
     registry_client = registry_client or RegistryClient()
     institution, _ = Institution.objects.get_or_create(
         name=values["issuing_institution_name"],
-        defaults={"country": values["country"], "trust_status": "self_asserted"},
+        defaults={"country": values["country"], "trust_status": "self_asserted", "is_demo": True},
     )
     if institution.country != values["country"]:
         raise RegistryRejected("The issuer country does not match its registered profile.")
@@ -58,7 +59,7 @@ def issue_credential(values, registry_client=None):
             "level": values["qualification_level"],
             "description": values["description"],
             "professional_fields": [],
-            "is_demo": False,
+            "is_demo": institution.is_demo,
         },
     )
     competency_names = sorted(set(values["competencies"]))
@@ -67,7 +68,7 @@ def issue_credential(values, registry_client=None):
         qualification.competencies.add(competency)
     template = CredentialTemplate.objects.filter(key=values.get("template_key", "editorial"), is_active=True).first()
     identifier = _identifier(values["issue_date"])
-    payload = build_payload(identifier, values)
+    payload = build_payload(identifier, values, demonstration=institution.is_demo)
     if registry_client.mode == "live":
         payload = attach_demo_signature(payload, institution)
     checksum = canonical_checksum(payload)
@@ -93,9 +94,22 @@ def issue_credential(values, registry_client=None):
         registry_status="pending",
     )
     registry_data = registry_client.register(payload)
-    registry_status = "verified" if registry_data["confirmed"] else "demo"
-    if registry_status == "verified" and registry_data.get("checksum", "").casefold() != checksum.casefold():
-        raise RegistryRejected("Compellio Registry returned a different checksum.")
+    if not isinstance(registry_data, dict) or (registry_client.mode == "live" and registry_data.get("confirmed") is not True):
+        raise RegistryRejected("Compellio Registry did not confirm registration.")
+    registry_status = "verified" if registry_data.get("confirmed") is True else "demo"
+    if not isinstance(registry_data.get("id"), str) or not registry_data["id"].strip():
+        raise RegistryRejected("Compellio Registry did not return a TAR reference.")
+    if registry_status == "verified":
+        remote_checksum = registry_data.get("checksum")
+        if not isinstance(remote_checksum, str) or remote_checksum.casefold() != checksum.casefold():
+            raise RegistryRejected("Compellio Registry returned a different checksum.")
+        remote_payload = registry_data.get("data")
+        try:
+            content_matches = isinstance(remote_payload, dict) and canonical_checksum(remote_payload) == checksum
+        except (TypeError, ValueError, OverflowError):
+            content_matches = False
+        if not content_matches:
+            raise RegistryRejected("Compellio Registry returned different credential content.")
     credential.registry_status = registry_status
     credential.save(update_fields=["registry_status"])
     RegistryRecord.objects.create(
