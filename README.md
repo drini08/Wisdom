@@ -4,6 +4,14 @@ Wisdom is a credential intelligence prototype for the Compellio BlockJump Open I
 
 The main flow is now institution issuance → graduate passport → employer verification. The old qualification explorer and fictional opportunity screens are replaced in the frontend; their backend prototype endpoints remain for now.
 
+## Challenge 1 submission
+
+- [Report PDF](submission/Wisdom-BlockJump-Report.pdf) and [editable DOCX](submission/Wisdom-BlockJump-Report.docx), completed on Compellio's official template.
+- [Recorded 1:06 demo](https://drive.google.com/file/d/19yYXTt0LxRX954a5oM3TrIJHqOOM4xVT/view?usp=drive_link).
+- [Sanitized verification note](submission/Wisdom-BlockJump-Verification-2026-12-13.md).
+
+The recorded interface is included in tested code commit [13311a0](https://github.com/drini08/Wisdom/commit/13311a0b7944e151acfcefba4e9e41d1eca747d5). The demo uses a local Compellio Registry on Anvil and fictional people and institutions. Registry evidence and a demo-key signature do not establish real-world issuer authority, accreditation or holder identity.
+
 ## Compellio Registry
 
 For local testing, [registry/compose.yaml](registry/compose.yaml) runs the updated DCAP.Web image and an Anvil test chain. It is based on the official [DCAP.Web compose stack](https://github.com/compellio/DCAP.Web/blob/master/docker-compose.yml). Start Docker Desktop, then run:
