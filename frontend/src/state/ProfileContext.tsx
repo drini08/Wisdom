@@ -7,6 +7,7 @@ type ProfileContextValue = {
   selectedProfile: Profile | null
   selectProfile: (profile: Profile) => void
   loading: boolean
+  error: boolean
 }
 
 const ProfileContext = createContext<ProfileContextValue | null>(null)
@@ -18,22 +19,37 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     return value ? Number(value) : null
   })
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(false)
 
   useEffect(() => {
-    api<Profile[]>('/profiles/')
-      .then((items) => {
-        setProfiles(items)
-        if (!selectedId && items.length) setSelectedId(items.find((item) => item.profile_key === 'arben')?.id ?? items[0].id)
-      })
-      .finally(() => setLoading(false))
-  }, [selectedId])
+    let cancelled = false
+    let retryTimer: number | undefined
+    const loadProfiles = () => {
+      api<Profile[]>('/profiles/')
+        .then((items) => {
+          if (cancelled) return
+          setProfiles(items)
+          setSelectedId((current) => current ?? items.find((item) => item.profile_key === 'arben')?.id ?? items[0]?.id ?? null)
+          setError(false)
+          setLoading(false)
+        })
+        .catch(() => {
+          if (cancelled) return
+          setError(true)
+          setLoading(false)
+          retryTimer = window.setTimeout(loadProfiles, 3000)
+        })
+    }
+    loadProfiles()
+    return () => { cancelled = true; window.clearTimeout(retryTimer) }
+  }, [])
 
   const selectedProfile = profiles.find((profile) => profile.id === selectedId) ?? profiles[0] ?? null
   const selectProfile = (profile: Profile) => {
     setSelectedId(profile.id)
     localStorage.setItem('wisdom-profile', String(profile.id))
   }
-  const value = useMemo(() => ({ profiles, selectedProfile, selectProfile, loading }), [profiles, selectedProfile, loading])
+  const value = useMemo(() => ({ profiles, selectedProfile, selectProfile, loading, error }), [profiles, selectedProfile, loading, error])
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>
 }
 

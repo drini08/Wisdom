@@ -71,6 +71,12 @@ def test_live_issuance_requires_registry_confirmation():
     assert issued.data["registry_status"] == "verified"
     assert issued.data["registry_reference"] == "urn:tar:live-example"
 
+    with patch("credentials.services.registry.requests.post", side_effect=registry_post):
+        duplicate = client.post(reverse("credential-list"), payload, format="json", HTTP_X_ISSUER_KEY="test-issuer-key")
+    assert duplicate.status_code == 503
+    assert "already linked" in duplicate.data["error"]["message"]
+    assert Credential.objects.count() == 1
+
 
 @pytest.mark.django_db
 @override_settings(REGISTRY_MODE="live", ISSUER_API_KEY="test-issuer-key")

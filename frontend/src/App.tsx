@@ -12,6 +12,7 @@ export default function App() {
     <Route path="/" element={<HomePage />} />
     <Route path="/credentials" element={<CredentialsPage />} />
     <Route path="/credentials/new" element={<IssueCredentialPage />} />
+    <Route path="/institutions" element={<Navigate to="/credentials/new" replace />} />
     <Route path="/passport" element={<PassportPage />} />
     <Route path="/credentials/:identifier" element={<CredentialDetailPage />} />
     <Route path="/intelligence" element={<Navigate to="/passport" replace />} />

@@ -35,6 +35,16 @@ function openVerification(path = '/verify/urn%3Atar%3Aproof%3Aone') {
 afterEach(() => { cleanup(); vi.resetAllMocks() })
 
 describe('Registry proof presentation', () => {
+  it('uses the saved TAR check for a Wisdom ID even when direct lookup was selected', async () => {
+    vi.mocked(api).mockResolvedValue(fixture())
+    openVerification('/verify/WIS-PROOF?source=registry')
+    await screen.findByText('Exact reference match')
+    expect(vi.mocked(api)).toHaveBeenCalledWith('/verify/WIS-PROOF/')
+    const directLookup = screen.getByRole('checkbox', { name: 'Check TAR directly in Compellio' }) as HTMLInputElement
+    expect(directLookup.disabled).toBe(true)
+    expect(directLookup.checked).toBe(false)
+  })
+
   it('shows an external TAR without presenting claimed issuer or award as verified', async () => {
     vi.mocked(api).mockResolvedValue({
       ...fixture(), credential: null, record_origin: 'external_registry',

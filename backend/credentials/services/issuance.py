@@ -110,6 +110,11 @@ def issue_credential(values, registry_client=None):
             content_matches = False
         if not content_matches:
             raise RegistryRejected("Compellio Registry returned different credential content.")
+    if RegistryRecord.objects.filter(tar_id=registry_data["id"]).exists():
+        raise RegistryRejected(
+            "The Registry returned a TAR already linked to a local credential. "
+            "The local Registry state may have been reset; use a fresh demo workspace."
+        )
     credential.registry_status = registry_status
     credential.save(update_fields=["registry_status"])
     RegistryRecord.objects.create(

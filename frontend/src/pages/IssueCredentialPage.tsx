@@ -18,7 +18,7 @@ const initial = {
 
 export function IssueCredentialPage() {
   const navigate = useNavigate()
-  const { profiles, selectedProfile, selectProfile, loading: profilesLoading } = useProfile()
+  const { profiles, selectedProfile, selectProfile, loading: profilesLoading, error: profilesError } = useProfile()
   const [form, setForm] = useState({ ...initial, recipient_name: selectedProfile?.name ?? '' })
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -76,7 +76,7 @@ export function IssueCredentialPage() {
         {error && <div className="inline-error">{error}</div>}
         <div className="form-section"><h2>Issuer access</h2><label>Issuer access key<input type="password" autoComplete="off" value={issuerKey} onChange={(e) => setIssuerKey(e.target.value)} /><small>Required for live Registry issuance. Stored only for this browser session.</small></label></div>
         <div className="form-section"><h2>Recipient and issuer</h2><div className="demo-trust-notice"><strong>Fictional demonstration issuer</strong><span>The institution and signatory below are synthetic challenge data. Registration proves the record, not real-world university authority.</span></div><div className="form-grid">
-          <label>Demonstration graduate<select required disabled={profilesLoading || submitting} value={form.recipient_name} onChange={(e) => { update('recipient_name', e.target.value); const profile = profileFor(e.target.value); if (profile) selectProfile(profile) }}><option value="">{profilesLoading ? 'Loading graduates…' : 'Choose a graduate'}</option>{profiles.map((profile) => <option key={profile.id} value={profile.name}>{profile.name}</option>)}</select><small>The issued diploma will appear in this graduate's passport.</small></label>
+          <label>Demonstration graduate<select required disabled={profilesLoading || profiles.length === 0 || submitting} value={form.recipient_name} onChange={(e) => { update('recipient_name', e.target.value); const profile = profileFor(e.target.value); if (profile) selectProfile(profile) }}><option value="">{profilesLoading ? 'Loading graduates…' : profilesError && !profiles.length ? 'Waiting for backend…' : 'Choose a graduate'}</option>{profiles.map((profile) => <option key={profile.id} value={profile.name}>{profile.name}</option>)}</select><small>{profilesError && !profiles.length ? 'Retrying the graduate list automatically.' : "The issued diploma will appear in this graduate's passport."}</small></label>
           <label>Issuing institution<input required value={form.issuing_institution_name} onChange={(e) => update('issuing_institution_name', e.target.value)} /></label>
           <label>Country<input required maxLength={2} value={form.country} onChange={(e) => update('country', e.target.value.toUpperCase())} /></label>
           <label>Authorized signatory<input required value={form.authorized_signatory} onChange={(e) => update('authorized_signatory', e.target.value)} /></label>
